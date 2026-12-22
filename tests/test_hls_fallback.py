@@ -10,16 +10,16 @@ from typing import Any
 
 import pytest
 
-from app.cli import _download
-from app.config import Settings
-from app.extractor import (
+from pornhubdl.cli import _download
+from pornhubdl.config import Settings
+from pornhubdl.extractor import (
     ExtractorError,
     find_hls_fallback,
     is_hls_format,
     media_headers,
     normalize_info,
 )
-from app.hls import FfmpegHlsStreamer, HlsStreamError, build_ffmpeg_args
+from pornhubdl.hls import FfmpegHlsStreamer, HlsStreamError, build_ffmpeg_args
 from tests.conftest import (
     HLS_BYTES,
     PAGE_URL,

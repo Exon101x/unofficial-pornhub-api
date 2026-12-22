@@ -1,6 +1,6 @@
 import pytest
 
-from app.validation import InvalidUrlError, validate_media_url, validate_video_url
+from pornhubdl.validation import InvalidUrlError, validate_media_url, validate_video_url
 
 
 @pytest.mark.parametrize(

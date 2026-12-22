@@ -7,9 +7,9 @@ from typing import Any, AsyncIterator
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
-from app.hls import HlsStreamError
-from app.main import create_app
+from pornhubdl.config import Settings
+from pornhubdl.hls import HlsStreamError
+from pornhubdl.main import create_app
 
 PAGE_URL = "https://www.pornhub.com/view_video.php?viewkey=ph123abc456"
 MEDIA_BYTES = b"0123456789abcdef" * 64  # 1024 bytes

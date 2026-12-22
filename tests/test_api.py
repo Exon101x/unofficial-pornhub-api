@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
 
-from app.extractor import ExtractorError, VideoNotFoundError
-from app.main import create_app
-from app.config import Settings
+from pornhubdl.extractor import ExtractorError, VideoNotFoundError
+from pornhubdl.main import create_app
+from pornhubdl.config import Settings
 from tests.conftest import MEDIA_BYTES, PAGE_URL, FakeExtractor, FakeMediaFetcher, make_client
 
 

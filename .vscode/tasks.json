@@ -1,0 +1,24 @@
+{
+    "tasks": [
+        {
+            "command": "bash ./start.sh",
+            "isBackground": true,
+            "label": "Run Pornhubdl API",
+            "problemMatcher": [],
+            "type": "shell"
+        },
+        {
+            "command": ".venv/bin/python -m pytest -q",
+            "label": "Run tests",
+            "problemMatcher": [],
+            "type": "shell"
+        },
+        {
+            "command": "python3 scripts/selftest.py",
+            "label": "Self-test running server",
+            "problemMatcher": [],
+            "type": "shell"
+        }
+    ],
+    "version": "2.0.0"
+}

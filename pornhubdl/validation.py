@@ -7,7 +7,7 @@ URLs must be HTTPS on PornHub's own CDN domains, with no embedded
 credentials and no non-standard port. Everything else is rejected
 before any network access happens, which keeps the resolver and the
 streaming proxy from being pointed at arbitrary sites. Redirect hops
-are re-validated by the media fetcher (see app/media.py).
+are re-validated by the media fetcher (see pornhubdl/media.py).
 """
 from __future__ import annotations
 

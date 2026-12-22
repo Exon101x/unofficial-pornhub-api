@@ -5,7 +5,7 @@ metadata and direct stream/download links (via yt-dlp), and can pipe
 the media bytes back with Range support for seeking and resumable
 downloads. When the CDN rejects the (IP-bound) progressive URL, the
 stream endpoint falls back to remuxing the matching HLS playlist
-through ffmpeg; see app/hls.py.
+through ffmpeg; see pornhubdl/hls.py.
 
 Adults only. Only download content you have the rights to, and respect
 the site's terms and your local law.
@@ -70,7 +70,7 @@ class HttpxMediaFetcher:
     """Fetch media bytes from the CDN. Injectable for tests.
 
     Redirects are followed manually with per-hop re-validation
-    (app/media.py), never automatically.
+    (pornhubdl/media.py), never automatically.
     """
 
     def __init__(
@@ -467,7 +467,7 @@ def create_app(
                 chunks = await context.__aenter__()
             except HlsStreamError as exc:
                 release()
-                # Messages are generic by construction (see app/hls.py).
+                # Messages are generic by construction (see pornhubdl/hls.py).
                 return error_response(502, "upstream_failed", str(exc))
             except Exception:
                 release()

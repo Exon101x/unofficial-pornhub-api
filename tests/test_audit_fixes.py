@@ -11,10 +11,10 @@ from typing import Any
 import httpx
 import pytest
 
-from app.cache import ResolveCache
-from app.cli import _download, _download_progressive
-from app.config import Settings
-from app.extractor import (
+from pornhubdl.cache import ResolveCache
+from pornhubdl.cli import _download, _download_progressive
+from pornhubdl.config import Settings
+from pornhubdl.extractor import (
     ExtractorError,
     InvalidQualityError,
     normalize_info,
@@ -22,11 +22,11 @@ from app.extractor import (
     public_info,
     safe_filename,
 )
-from app.hls import build_ffmpeg_args
-from app.main import StreamLimiter
-from app.media import make_media_client, open_media_stream
-from app.ratelimit import RateLimiter
-from app.validation import InvalidUrlError, validate_media_url, validate_video_url
+from pornhubdl.hls import build_ffmpeg_args
+from pornhubdl.main import StreamLimiter
+from pornhubdl.media import make_media_client, open_media_stream
+from pornhubdl.ratelimit import RateLimiter
+from pornhubdl.validation import InvalidUrlError, validate_media_url, validate_video_url
 from tests.conftest import (
     HLS_BYTES,
     MEDIA_BYTES,
@@ -510,8 +510,8 @@ def test_cli_progressive_follows_validated_redirect(tmp_path) -> None:
     # is covered by open_media_stream tests; here assert the CLI uses
     # the shared redirect-validating path (no follow_redirects=True
     # anywhere in cli/media modules).
-    import app.cli as cli
-    import app.media as media
+    import pornhubdl.cli as cli
+    import pornhubdl.media as media
     import inspect
 
     assert "open_media_stream" in inspect.getsource(cli._download_progressive)

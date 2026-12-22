@@ -1,9 +1,9 @@
 """Command line entry point.
 
 Examples:
-    python -m app.cli serve
-    python -m app.cli resolve "https://www.pornhub.com/view_video.php?viewkey=..."
-    python -m app.cli download "<url>" --quality 720 -o video.mp4
+    python -m pornhubdl.cli serve
+    python -m pornhubdl.cli resolve "https://www.pornhub.com/view_video.php?viewkey=..."
+    python -m pornhubdl.cli download "<url>" --quality 720 -o video.mp4
 
 Downloads try the progressive mp4 first; if the CDN rejects it
 (the signed URLs are IP-bound, observed as HTTP 474 from a different
@@ -148,7 +148,7 @@ async def _download(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="pornhub-api")
+    parser = argparse.ArgumentParser(prog="pornhubdl")
     sub = parser.add_subparsers(dest="command", required=True)
 
     serve = sub.add_parser("serve", help="run the API server")
@@ -170,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
 
             settings = Settings.from_env()
             uvicorn.run(
-                "app.main:app",
+                "pornhubdl.main:app",
                 host=args.host or settings.host,
                 port=args.port or settings.port,
             )

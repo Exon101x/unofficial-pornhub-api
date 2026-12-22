@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pornhubdl"
-# Single source of truth for the version: app/__init__.py.
+# Single source of truth for the version: pornhubdl/__init__.py.
 dynamic = ["version"]
-description = "Self-hosted API that resolves PornHub video pages to stream/download links"
+description = "Self-hosted FastAPI service that resolves PornHub video pages to stream/download links and pipes the bytes (Range aware)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -40,14 +40,14 @@ Documentation = "https://github.com/Exon101x/unofficial-pornhub-api/blob/main/do
 Issues = "https://github.com/Exon101x/unofficial-pornhub-api/issues"
 
 [project.scripts]
-pornhubdl = "app.cli:main"
-pornhub-api = "app.cli:main"
+pornhubdl = "pornhubdl.cli:main"
+pornhub-api = "pornhubdl.cli:main"
 
 [tool.setuptools.dynamic]
-version = { attr = "app.__version__" }
+version = { attr = "pornhubdl.__version__" }
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+include = ["pornhubdl*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

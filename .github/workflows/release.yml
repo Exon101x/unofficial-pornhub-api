@@ -1,0 +1,64 @@
+name: release
+
+# Builds the distributions, verifies them, and attaches them to the
+# GitHub Release. Publishing to PyPI is separate: publish.yml does it
+# via Trusted Publishing on the same v* tag.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the files to
+        required: true
+        default: v0.1.0
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      # Actions are tag-pinned; pin to full SHAs when updating them.
+      - uses: actions/checkout@v4
+        with:
+          # A manual run builds the tag it was given, not the branch tip.
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the tag matches the package version
+        run: |
+          tag="${{ inputs.tag || github.ref_name }}"
+          version=$(python -c "import pornhubdl; print(pornhubdl.__version__)")
+          echo "tag: $tag"
+          echo "version in pornhubdl/__init__.py: $version"
+          if [ "$tag" != "v$version" ]; then
+            echo "::error::tag $tag does not match version $version in pornhubdl/__init__.py"
+            exit 1
+          fi
+
+      - name: Build and check the wheel and sdist
+        run: |
+          pip install build twine
+          python -m build
+          twine check --strict dist/*
+
+      - name: Install the wheel and run the CLI
+        run: |
+          wheel=$(ls dist/*.whl)
+          python -m venv smoke
+          smoke/bin/pip install "$wheel"
+          smoke/bin/pornhubdl -h
+
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ inputs.tag || github.ref_name }}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --generate-notes
+          gh release upload "$tag" dist/* --clobber
