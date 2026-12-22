@@ -44,6 +44,13 @@ Needs Python 3.11+ and `ffmpeg` on your `PATH` (the Docker image
 installs it for you).
 
 ```bash
+pip install phdl
+phdl serve
+```
+
+Or from source:
+
+```bash
 git clone https://github.com/Exon101x/unofficial-pornhub-api.git
 cd unofficial-pornhub-api
 python -m venv .venv && source .venv/bin/activate

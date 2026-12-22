@@ -3,13 +3,27 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "unofficial-pornhub-api"
+name = "phdl"
 # Single source of truth for the version: app/__init__.py.
 dynamic = ["version"]
 description = "Self-hosted API that resolves PornHub video pages to stream/download links"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
+authors = [{ name = "Exon101x" }]
+keywords = ["pornhub", "downloader", "api", "fastapi", "yt-dlp", "hls", "streaming"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+    "Topic :: Multimedia :: Video",
+]
 # Keep in sync with requirements.txt (used by Docker/CI installs).
 dependencies = [
     "fastapi==0.168.4",
@@ -19,7 +33,14 @@ dependencies = [
     "yt-dlp==2026.12.12",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Exon101x/unofficial-pornhub-api"
+Repository = "https://github.com/Exon101x/unofficial-pornhub-api"
+Documentation = "https://github.com/Exon101x/unofficial-pornhub-api/blob/main/docs/README.md"
+Issues = "https://github.com/Exon101x/unofficial-pornhub-api/issues"
+
 [project.scripts]
+phdl = "app.cli:main"
 pornhub-api = "app.cli:main"
 
 [tool.setuptools.dynamic]

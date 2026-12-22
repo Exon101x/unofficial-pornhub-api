@@ -12,7 +12,19 @@ resolve and stream calls. For every endpoint and parameter, see the
   [HLS fallback](how-it-works.md#hls-fallback). The Docker image
   installs it for you.
 
-## Run locally
+## Install from PyPI
+
+```bash
+pip install phdl
+phdl serve
+```
+
+The `phdl` command provides `serve`, `resolve`, and `download`
+subcommands (see the [API reference](api-reference.md#cli)). An
+`API_KEY` and other settings can be supplied via environment
+variables or a `.env` file in the working directory.
+
+## Run locally from source
 
 ```bash
 git clone https://github.com/Exon101x/unofficial-pornhub-api.git
