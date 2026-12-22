@@ -1,6 +1,6 @@
 name: Publish to PyPI
 
-# Publishes the `pornhubdl` package when a GitHub Release is published.
+# Publishes the `pornhubdl` package on a GitHub Release or a v* tag push.
 # Uses PyPI Trusted Publishing (OIDC) — no API token is stored anywhere.
 #
 # One-time setup on PyPI (pending publisher, before the first release):
@@ -13,6 +13,8 @@ name: Publish to PyPI
 on:
   release:
     types: [published]
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: read
