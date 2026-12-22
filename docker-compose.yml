@@ -1,0 +1,10 @@
+services:
+  api:
+    build: .
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      API_KEY: "${API_KEY:-}"
+      RATE_LIMIT_PER_MINUTE: "${RATE_LIMIT_PER_MINUTE:-30}"
+      CACHE_TTL_SECONDS: "${CACHE_TTL_SECONDS:-300}"
+    restart: unless-stopped
