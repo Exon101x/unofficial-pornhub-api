@@ -1,0 +1,57 @@
+name: Publish to PyPI
+
+# Publishes the `phdl` package when a GitHub Release is published.
+# Uses PyPI Trusted Publishing (OIDC) — no API token is stored anywhere.
+#
+# One-time setup on PyPI (pending publisher, before the first release):
+#   https://pypi.org/manage/account/publishing/
+#   PyPI project name: phdl
+#   Owner:             Exon101x
+#   Repository:        unofficial-pornhub-api
+#   Workflow name:     publish.yml
+#   Environment:       pypi
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build distributions
+    runs-on: ubuntu-latest
+    steps:
+      # Actions are tag-pinned; pin to full SHAs when updating them.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tooling
+        run: pip install build
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Upload distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/phdl
+    permissions:
+      # Required for Trusted Publishing (OIDC) with PyPI.
+      id-token: write
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
