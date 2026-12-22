@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "phdl"
+name = "pornhubdl"
 # Single source of truth for the version: app/__init__.py.
 dynamic = ["version"]
 description = "Self-hosted API that resolves PornHub video pages to stream/download links"
@@ -40,7 +40,7 @@ Documentation = "https://github.com/Exon101x/unofficial-pornhub-api/blob/main/do
 Issues = "https://github.com/Exon101x/unofficial-pornhub-api/issues"
 
 [project.scripts]
-phdl = "app.cli:main"
+pornhubdl = "app.cli:main"
 pornhub-api = "app.cli:main"
 
 [tool.setuptools.dynamic]

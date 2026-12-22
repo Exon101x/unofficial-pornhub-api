@@ -54,14 +54,14 @@ Python 3.11 and 3.12 for every push, with least-privilege
 ## Releasing to PyPI
 
 The package is published to PyPI as
-[`phdl`](https://pypi.org/project/phdl/) via Trusted Publishing
+[`pornhubdl`](https://pypi.org/project/pornhubdl/) via Trusted Publishing
 (OIDC) — no API token is stored in the repo or in GitHub secrets.
 `.github/workflows/publish.yml` builds the sdist and wheel and
 publishes them whenever a GitHub Release is published.
 
 One-time setup on PyPI, before the first release: add a *pending
 publisher* at <https://pypi.org/manage/account/publishing/> with
-project name `phdl`, owner `Exon101x`, repository
+project name `pornhubdl`, owner `Exon101x`, repository
 `unofficial-pornhub-api`, workflow `publish.yml`, environment
 `pypi`.
 
@@ -72,7 +72,7 @@ To cut a release:
 2. Commit and push.
 3. Create a GitHub Release (e.g. tag `v0.1.0`) and publish it.
 4. The workflow builds and uploads to PyPI; verify with
-   `pip install phdl` in a clean environment.
+   `pip install pornhubdl` in a clean environment.
 
 ## Contributing basics
 

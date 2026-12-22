@@ -15,11 +15,11 @@ resolve and stream calls. For every endpoint and parameter, see the
 ## Install from PyPI
 
 ```bash
-pip install phdl
-phdl serve
+pip install pornhubdl
+pornhubdl serve
 ```
 
-The `phdl` command provides `serve`, `resolve`, and `download`
+The `pornhubdl` command provides `serve`, `resolve`, and `download`
 subcommands (see the [API reference](api-reference.md#cli)). An
 `API_KEY` and other settings can be supplied via environment
 variables or a `.env` file in the working directory.

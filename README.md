@@ -44,8 +44,8 @@ Needs Python 3.11+ and `ffmpeg` on your `PATH` (the Docker image
 installs it for you).
 
 ```bash
-pip install phdl
-phdl serve
+pip install pornhubdl
+pornhubdl serve
 ```
 
 Or from source:
