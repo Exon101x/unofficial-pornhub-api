@@ -4,20 +4,26 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "unofficial-pornhub-api"
-version = "0.1.0"
+# Single source of truth for the version: app/__init__.py.
+dynamic = ["version"]
 description = "Self-hosted API that resolves PornHub video pages to stream/download links"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
+# Keep in sync with requirements.txt (used by Docker/CI installs).
 dependencies = [
     "fastapi==0.168.4",
     "httpx==0.29.0",
+    "python-dotenv==1.2.4",
     "uvicorn[standard]==0.58.0",
     "yt-dlp==2026.12.12",
 ]
 
 [project.scripts]
 pornhub-api = "app.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "app.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["app*"]

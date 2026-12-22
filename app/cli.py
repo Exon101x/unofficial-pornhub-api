@@ -8,14 +8,17 @@ Examples:
 Downloads try the progressive mp4 first; if the CDN rejects it
 (the signed URLs are IP-bound, observed as HTTP 474 from a different
 egress) and an HLS format exists at the same quality, the download
-falls back to remuxing the HLS playlist with ffmpeg.
+falls back to remuxing the HLS playlist with ffmpeg. Downloads land
+in a ``.part`` file and are renamed into place only on success, so a
+failed attempt never leaves a truncated file that looks complete and
+never clobbers an existing file before the new one is ready.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
-import os
+import logging
 import sys
 from pathlib import Path
 from typing import Any, Awaitable, Callable
@@ -25,6 +28,7 @@ import httpx
 from .config import Settings
 from .extractor import (
     ExtractorError,
+    InvalidQualityError,
     VideoNotFoundError,
     YtDlpExtractor,
     find_hls_fallback,
@@ -32,9 +36,13 @@ from .extractor import (
     media_headers,
     pick_format,
     public_info,
+    safe_filename,
 )
 from .hls import FfmpegHlsStreamer, HlsStreamError
+from .media import make_media_client, open_media_stream
 from .validation import InvalidUrlError, validate_media_url, validate_video_url
+
+logger = logging.getLogger(__name__)
 
 # (media_url, headers, path, settings) -> HTTP status; writes the file
 # only on a 200. Injectable so tests can simulate a CDN rejection.
@@ -48,7 +56,9 @@ async def _resolve(url: str, extractor: Any | None = None) -> dict:
     if extractor is None:
         settings = Settings.from_env()
         extractor = YtDlpExtractor(
-            settings.extract_timeout_seconds, settings.no_check_certificates
+            settings.extract_timeout_seconds,
+            settings.no_check_certificates,
+            max_concurrency=settings.extractor_max_concurrency,
         )
     return await extractor.extract(normalized)
 
@@ -56,14 +66,11 @@ async def _resolve(url: str, extractor: Any | None = None) -> dict:
 async def _download_progressive(
     media_url: str, headers: dict[str, str], path: Path, settings: Settings
 ) -> int:
-    proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
-    async with httpx.AsyncClient(
-        timeout=httpx.Timeout(30, read=None),
-        trust_env=False,
-        proxy=proxy or None,
-        verify=not settings.no_check_certificates,
+    # Same client/redirect validation as the API stream proxy.
+    async with make_media_client(
+        settings.upstream_timeout_seconds, settings.no_check_certificates
     ) as client:
-        async with client.stream("GET", media_url, headers=headers) as response:
+        async with open_media_stream(client, media_url, headers) as response:
             if response.status_code != 200:
                 return response.status_code
             with path.open("wb") as fh:
@@ -91,31 +98,52 @@ async def _download(
         no_check_certificates=settings.no_check_certificates
     )
 
+    def final_path(f: dict, ext: str | None) -> Path:
+        if output:
+            return Path(output)
+        return Path(safe_filename(info.get("title") or "video", f["quality"], ext))
+
     async def via_hls(hls_fmt: dict) -> Path:
         playlist_url = validate_media_url(hls_fmt["url"])
-        path = Path(output or f"video_{hls_fmt['quality']}.mp4")
-        return await streamer.download(
-            playlist_url, media_headers(hls_fmt), path
-        )
+        path = final_path(hls_fmt, "mp4")
+        part = path.with_name(path.name + ".part")
+        try:
+            await streamer.download(
+                playlist_url, media_headers(hls_fmt), part
+            )
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
+        part.replace(path)
+        return path
 
     if is_hls_format(fmt):
         return await via_hls(fmt)
 
     media_url = validate_media_url(fmt["url"])
-    path = Path(output or f"video_{fmt['quality']}.{fmt.get('ext') or 'mp4'}")
+    path = final_path(fmt, fmt.get("ext"))
+    part = path.with_name(path.name + ".part")
     download_progressive = progressive_downloader or _download_progressive
     try:
         status = await download_progressive(
-            media_url, media_headers(fmt), path, settings
+            media_url, media_headers(fmt), part, settings
         )
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, InvalidUrlError) as exc:
+        part.unlink(missing_ok=True)
+        logger.warning("media fetch failed: %s", exc)
         if fallback := find_hls_fallback(info["formats"], fmt):
             return await via_hls(fallback)
-        raise ExtractorError(f"media fetch failed: {exc}") from exc
+        raise ExtractorError("media fetch failed") from exc
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
     if status != 200:
-        if fallback := find_hls_fallback(info["formats"], fmt):
-            return await via_hls(fallback)
+        part.unlink(missing_ok=True)
+        if status == 474 or status >= 500:
+            if fallback := find_hls_fallback(info["formats"], fmt):
+                return await via_hls(fallback)
         raise ExtractorError(f"media host returned HTTP {status}")
+    part.replace(path)
     return path
 
 
@@ -148,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         if args.command == "resolve":
-            # Same redaction as /api/resolve: no Cookie header in output.
+            # Same redaction as /api/resolve: no credential headers.
             print(json.dumps(public_info(asyncio.run(_resolve(args.url))), indent=2))
             return 0
         path = asyncio.run(_download(args.url, args.quality, args.output))
@@ -156,9 +184,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except (
         InvalidUrlError,
+        InvalidQualityError,
         VideoNotFoundError,
         ExtractorError,
         HlsStreamError,
+        ValueError,
     ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

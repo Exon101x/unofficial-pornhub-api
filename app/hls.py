@@ -12,6 +12,13 @@ MP4, which players can start on before the whole file arrives.
 The streamer is an injectable object (like the media fetcher) so tests
 can substitute a fake and never spawn ffmpeg or touch the network.
 
+Safety notes: ffmpeg is restricted to https/tls/tcp/crypto protocols
+so a playlist cannot make it fetch file:// or internal http://
+segment/key URIs; header values have CR/LF stripped so they cannot
+inject extra headers; stderr is drained continuously (a full pipe
+would deadlock ffmpeg mid-stream) and its detail — which can contain
+signed segment URLs — is logged, never returned to clients.
+
 One ffmpeg quirk, verified locally: ``-tls_verify 0`` is consumed by
 the playlist fetch and is not propagated to segment fetches, which
 verify against the system trust store. Behind a TLS-intercepting
@@ -22,11 +29,16 @@ can need NO_CHECK_CERTIFICATES while ffmpeg does not).
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
+import re
 import shutil
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator, Protocol
+
+logger = logging.getLogger(__name__)
 
 # Headers worth forwarding to ffmpeg's HTTP client. Anything else
 # yt-dlp attached (notably Cookie) is deliberately not passed: the
@@ -39,10 +51,15 @@ class HlsStreamError(Exception):
     """ffmpeg is missing, failed to start, or produced no output (502)."""
 
 
+def _clean_value(value: str) -> str:
+    return re.sub(r"[\x00-\x1f\x7f]+", " ", value).strip()
+
+
 def _header_value(headers: dict[str, str], name: str) -> str | None:
     for key, value in headers.items():
         if key.lower() == name:
-            return value
+            cleaned = _clean_value(value)
+            return cleaned or None
     return None
 
 
@@ -54,6 +71,7 @@ def build_ffmpeg_args(
     no_check_certificates: bool = False,
     proxy: str | None = None,
     fragmented: bool = True,
+    max_seconds: float = 0.0,
 ) -> list[str]:
     """ffmpeg argv for remuxing an HLS playlist to MP4, stream copy.
 
@@ -81,7 +99,12 @@ def build_ffmpeg_args(
         args += ["-user_agent", user_agent]
     args += ["-reconnect", "1", "-reconnect_streamed", "1",
              "-reconnect_delay_max", "5"]
+    # The playlist is untrusted input: never let it name file://,
+    # http:// (internal), or other protocols for segments/keys.
+    args += ["-protocol_whitelist", "https,tls,tcp,crypto"]
     args += ["-i", url, "-c", "copy"]
+    if max_seconds > 0:
+        args += ["-t", str(max_seconds)]
     if fragmented:
         args += ["-movflags", "frag_keyframe+empty_moov+default_base_moof"]
     else:
@@ -109,10 +132,12 @@ class FfmpegHlsStreamer:
         no_check_certificates: bool = False,
         ffmpeg_path: str = "ffmpeg",
         first_chunk_timeout_seconds: float = 30.0,
+        max_seconds: float = 0.0,
     ) -> None:
         self.no_check_certificates = no_check_certificates
         self.ffmpeg_path = ffmpeg_path
         self.first_chunk_timeout_seconds = first_chunk_timeout_seconds
+        self.max_seconds = max_seconds
 
     def _args(self, url: str, headers: dict[str, str], output: str,
               fragmented: bool) -> list[str]:
@@ -124,6 +149,7 @@ class FfmpegHlsStreamer:
             no_check_certificates=self.no_check_certificates,
             proxy=proxy or None,
             fragmented=fragmented,
+            max_seconds=self.max_seconds if fragmented else 0.0,
         )
         args[0] = self.ffmpeg_path
         return args
@@ -157,8 +183,21 @@ class FfmpegHlsStreamer:
                 stderr=asyncio.subprocess.PIPE,
             )
         except OSError as exc:
-            raise HlsStreamError(f"failed to start ffmpeg: {exc}") from exc
-        assert proc.stdout is not None
+            logger.warning("failed to start ffmpeg: %s", exc)
+            raise HlsStreamError("failed to start ffmpeg") from exc
+        assert proc.stdout is not None and proc.stderr is not None
+
+        # Drain stderr continuously, keeping only the last lines for
+        # the server log. An undrained pipe fills at ~64 KB of
+        # segment errors and blocks ffmpeg mid-stream.
+        stderr_tail: deque[str] = deque(maxlen=20)
+
+        async def drain_stderr() -> None:
+            assert proc.stderr is not None
+            async for line in proc.stderr:
+                stderr_tail.append(line.decode(errors="replace").rstrip())
+
+        drain_task = asyncio.ensure_future(drain_stderr())
         try:
             try:
                 first = await asyncio.wait_for(
@@ -170,20 +209,21 @@ class FfmpegHlsStreamer:
                     "ffmpeg produced no output in time"
                 ) from exc
             if not first:
-                stderr = b""
-                if proc.stderr is not None:
+                if proc.returncode is None:
+                    proc.kill()
+                await proc.wait()
+                if not drain_task.done():
                     try:
-                        stderr = await asyncio.wait_for(
-                            proc.stderr.read(), timeout=5
+                        await asyncio.wait_for(
+                            asyncio.shield(drain_task), timeout=5
                         )
                     except asyncio.TimeoutError:
                         pass
-                await proc.wait()
-                detail = stderr.decode(errors="replace").strip().splitlines()
-                raise HlsStreamError(
-                    "ffmpeg failed to read the HLS stream"
-                    + (f": {detail[-1]}" if detail else "")
+                logger.warning(
+                    "ffmpeg failed to read HLS stream: %s",
+                    stderr_tail[-1] if stderr_tail else "no stderr",
                 )
+                raise HlsStreamError("ffmpeg failed to read the HLS stream")
 
             async def body() -> AsyncIterator[bytes]:
                 yield first
@@ -195,6 +235,11 @@ class FfmpegHlsStreamer:
             if proc.returncode is None:
                 proc.kill()
             await proc.wait()
+            drain_task.cancel()
+            try:
+                await drain_task
+            except (asyncio.CancelledError, Exception):
+                pass
 
     async def download(
         self, url: str, headers: dict[str, str], path: Path
@@ -210,7 +255,8 @@ class FfmpegHlsStreamer:
                 stderr=asyncio.subprocess.PIPE,
             )
         except OSError as exc:
-            raise HlsStreamError(f"failed to start ffmpeg: {exc}") from exc
+            logger.warning("failed to start ffmpeg: %s", exc)
+            raise HlsStreamError("failed to start ffmpeg") from exc
         try:
             _, stderr = await proc.communicate()
         except asyncio.CancelledError:
@@ -219,8 +265,9 @@ class FfmpegHlsStreamer:
             raise
         if proc.returncode != 0 or not path.exists() or path.stat().st_size == 0:
             detail = stderr.decode(errors="replace").strip().splitlines()
-            raise HlsStreamError(
-                "ffmpeg failed to download the HLS stream"
-                + (f": {detail[-1]}" if detail else "")
+            logger.warning(
+                "ffmpeg HLS download failed: %s",
+                detail[-1] if detail else "no stderr",
             )
+            raise HlsStreamError("ffmpeg failed to download the HLS stream")
         return path
